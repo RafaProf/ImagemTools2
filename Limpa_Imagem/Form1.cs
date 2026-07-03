@@ -1,4 +1,8 @@
-﻿using System;
+﻿using MaterialSkin;
+using MaterialSkin.Controls;
+using Microsoft.WindowsAPICodePack.Dialogs;
+using MS.WindowsAPICodePack.Internal;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -6,18 +10,17 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Forms;
 using System.Windows.Interop;
 using System.Windows.Media;
-using MaterialSkin;
-using MaterialSkin.Controls;
-using Microsoft.WindowsAPICodePack.Dialogs;
-using MS.WindowsAPICodePack.Internal;
 using Color = System.Drawing.Color;
 using Timer = System.Timers.Timer;
+using System.Security.Cryptography;
+
 
 //using MaterialWinforms;
 
@@ -146,6 +149,15 @@ namespace Limpa_Imagem
             task_limpar.Start();
             EsperaLablPasta.Text = "Processando - Etapa 2...";
             await task_limpar; //top
+            materialMultiLinePasta.Clear();
+
+            materialMultiLinePasta.AppendText(
+                $"Encontradas {Global.resultGeralPasta.Count} duplicadas.\r\n\r\n");
+
+            foreach (var item in Global.resultGeralPasta)
+            {
+                materialMultiLinePasta.AppendText(item + Environment.NewLine);
+            }
             deletarBtnPasta.Enabled = true;
 
 
@@ -659,77 +671,28 @@ namespace Limpa_Imagem
         //Execução da Pasta
         public void ExeFotosPasta()
         {
-            int x = 0;
-            materialProgressBar2.Value = 0;
-            Global.listaImagens.Sort();
-            for (int y = 0; y < Global.listaImagens.Count; y++)
+            Global.resultGeralPasta.Clear();
+
+            var arquivos = Global.listaImagens
+                .Where(File.Exists)
+                .ToList();
+
+            var grupos = arquivos
+                .GroupBy(a => new
+                {
+                    Tamanho = new FileInfo(a).Length,
+                    Hash = CalcularHash(a)
+                });
+
+            foreach (var grupo in grupos)
             {
-                
-                try
+                if (grupo.Count() > 1)
                 {
-                    //materialProgressBar2.Visible = true;
-                    Bitmap bitmap;
-
-                    foreach (var item in Global.listaImagens)
+                    // Mantém a primeira e marca as demais
+                    foreach (var duplicada in grupo.Skip(1))
                     {
-                        //caminho do arquivo
-                        string caminho = Global.listaImagens[x];
-
-                        //verificar tamanho
-                        FileInfo fileinfo = new FileInfo(caminho);
-                        if (fileinfo.Exists)
-                        {
-                            try
-                            {
-                                bitmap = new Bitmap(caminho);
-                                Global.listaTamanho.Add(fileinfo.Length.ToString());
-                                bitmap.Dispose();
-                            }
-                            catch
-                            {
-                                // Esse aquivo não é uma imagem.
-                                falhas++;
-                                x++;
-                                break;
-                            }
-
-
-                        }
-                        string[] aux = new string[200];
-                        string img1_ref;
-                        img1 = new Bitmap(caminho);
-                        int contAux = 0;
-                        
-
-                        for (int i = 0; i < img1.Width; i = i + 500)
-                        {
-                            for (int j = 0; j < img1.Height; j = j + 500)
-                            {
-                                img1_ref = img1.GetPixel(i, j).ToString();
-
-                                aux[contAux] = img1_ref;
-                                contAux++;
-
-                                
-                                //contador1++;
-                                //materialProgressBar2.Value++;
-
-                            }
-                            
-                        }
-
-                        Global.listaPixels.Add(aux);
-                        AvançarProg(x);
-                        x++;
-                        
-                        img1.Dispose(); //importante
-                        aux = null;
+                        Global.resultGeralPasta.Add(duplicada);
                     }
-                }
-                catch (Exception)
-                {
-
-                    y++;
                 }
             }
         }
@@ -1079,10 +1042,19 @@ namespace Limpa_Imagem
             }
         }
 
-
-        
+        ///
+        //new
+        public static string CalcularHash(string caminho)
+        {
+            using (MD5 md5 = MD5.Create())
+            using (FileStream stream = File.OpenRead(caminho))
+            {
+                byte[] hash = md5.ComputeHash(stream);
+                return BitConverter.ToString(hash).Replace("-", "");
+            }
+        }
     }
-            
-}
+    }      
+    
 
 
